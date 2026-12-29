@@ -1,0 +1,20 @@
+{
+    "name": "maximklassen/php-image",
+    "type": "library",
+    "require": {
+        "php": "*",
+        "ext-gd": "*"
+    },
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Maximklassen\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Maxim Klassen",
+            "email": "maximklassen@mail.de"
+        }
+    ]
+}
