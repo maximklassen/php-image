@@ -19,7 +19,6 @@ class PhpImage
 
     public function __construct(private string $source)
     {
-
         $this->source = $source;
 
         if (!is_file($this->source)) throw new UnexpectedValueException("'$this->source' is not file");
@@ -37,6 +36,48 @@ class PhpImage
         $this->size = filesize($this->source);
         $this->extension = image_type_to_extension($this->type, false);
         $this->image = $this->createImage();
+    }
+
+    public function orient(): static
+    {
+        $exifData = exif_read_data($this->source);
+        if (!empty($exifData) && !empty($exifData['Orientation'])) {
+            switch ($exifData['Orientation']) {
+                case 2:
+                    imageflip($this->image, IMG_FLIP_HORIZONTAL);
+                    break;
+                
+                case 3:
+                    $this->image = imagerotate($this->image, 180, 0);
+                    break;
+                
+                case 4:
+                    imageflip($this->image, IMG_FLIP_VERTICAL);
+                    break;
+                
+                case 5:
+                    imageflip($this->image, IMG_FLIP_VERTICAL);
+                    $this->image = imagerotate($this->image, -90, 0);
+                    break;
+                
+                case 6:
+                    $this->image = imagerotate($this->image, -90, 0);
+                    break;
+                
+                case 7:
+                    imageflip($this->image, IMG_FLIP_HORIZONTAL);
+                    $this->image = imagerotate($this->image, -90, 0);
+                    break;
+                
+                case 8:
+                    $this->image = imagerotate($this->image, 90, 0);
+                    break;
+                
+                default:
+                    break;
+            }
+        }
+        return $this;
     }
 
     private function createImage(): GdImage
