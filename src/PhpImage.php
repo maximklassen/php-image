@@ -45,20 +45,20 @@ class PhpImage
         return $createFunction($this->source);
     }
 
-    private function saveImage(GdImage|string|null $destination = null, int $quality = -1, int $filters = -1): bool
+    private function saveImage(GdImage|string|null $destination = null, int $quality = -1): bool
     {
         $saveFunction = 'image' . $this->extension;
-        return $saveFunction($this->image, $destination, $quality, $filters);
+        return $saveFunction($this->image, $destination, $quality);
     }
 
-    public function saveFile(string $destination, int $quality = -1, int $filters = -1): string|null
+    public function saveFile(string $destination, int $quality = -1): string|null
     {
-        return $this->saveImage($destination, $quality, $filters) ? $destination : null;
+        return $this->saveImage($destination, $quality) ? $destination : null;
     }
 
-    public function saveStream(int $quality = -1, int $filters = -1): bool
+    public function saveStream(int $quality = -1): bool
     {
-        return $this->saveImage(null, $quality, $filters);
+        return $this->saveImage(null, $quality);
     }
 
     public function resize(?int $width = null, ?int $height = null): static
@@ -69,8 +69,8 @@ class PhpImage
         $sourceCoef = $this->width / $this->height;
 
         if ($width === null && $height === null) {
-        return $this;
-    }
+            return $this;
+        }
 
         if ($width === null) {
             $width = (int)round($height * $sourceCoef);
@@ -102,7 +102,7 @@ class PhpImage
         return $this;
     }
 
-    public function crop(int $width, int $height, array|null $position = null): static
+    public function crop(int $width, int $height, ?array $position = null, bool $cover = true): static
     {
         if (empty($position)) {
             $position = ['center', 'center'];
@@ -112,6 +112,17 @@ class PhpImage
         }
         if (empty($position[1]) || !in_array($position[1], ['center', 'top', 'bottom'])) {
             $position[1] = 'center';
+        }
+
+        if ($cover) {
+            $sourceCoef = round($this->width / $this->height, 3);
+            $destinationCoef = round($width / $height, 3);
+
+            if ($destinationCoef >= $sourceCoef) {
+                $this->resize(width: $width);
+            } else {
+                $this->resize(height: $height);
+            }
         }
 
         $left = $top = 0;
