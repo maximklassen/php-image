@@ -14,7 +14,8 @@ class PhpImage
     public string $mime;
     public int $size;
     public string $extension;
-    public GdImage $image;
+    private GdImage $image;
+    private int $type;
 
     public function __construct(private string $source)
     {
@@ -24,9 +25,9 @@ class PhpImage
         if (!is_file($this->source)) throw new UnexpectedValueException("'$this->source' is not file");
 
         $allowedTypes = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP];
-        $type = @exif_imagetype($this->source);
+        $this->type = @exif_imagetype($this->source);
 
-        if ($type === false || !in_array($type, $allowedTypes, true)) throw new UnexpectedValueException("File is not image");
+        if ($this->type === false || !in_array($this->type, $allowedTypes, true)) throw new UnexpectedValueException("File is not image");
 
         $imageSizeData = getimagesize($this->source);
 
@@ -34,7 +35,7 @@ class PhpImage
         $this->height = $imageSizeData[1];
         $this->mime = $imageSizeData['mime'];
         $this->size = filesize($this->source);
-        $this->extension = image_type_to_extension($type, false);
+        $this->extension = image_type_to_extension($this->type, false);
         $this->image = $this->createImage();
     }
 
@@ -58,6 +59,47 @@ class PhpImage
     public function saveStream(int $quality = -1, int $filters = -1): bool
     {
         return $this->saveImage(null, $quality, $filters);
+    }
+
+    public function resize(?int $width = null, ?int $height = null): static
+    {
+        if ($height !== null && $height <= 0) throw new UnexpectedValueException("The image height must be greater than 0");
+        if ($width !== null && $width <= 0) throw new UnexpectedValueException("The image width must be greater than 0");
+
+        $sourceCoef = $this->width / $this->height;
+
+        if ($width === null && $height === null) {
+        return $this;
+    }
+
+        if ($width === null) {
+            $width = (int)round($height * $sourceCoef);
+        } elseif ($height === null) {
+            $height = (int)round($width / $sourceCoef);
+        }
+
+        $tmp = imagecreatetruecolor($width, $height);
+
+        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP) {
+            imagealphablending($tmp, false);
+            imagesavealpha($tmp, true);
+            $transparent = imagecolorallocatealpha($tmp, 0, 0, 0, 127);
+            imagefilledrectangle($tmp, 0, 0, $width, $height, $transparent);
+        }
+
+        imagecopyresampled($tmp, $this->image, 0, 0, 0, 0, $width, $height, $this->width, $this->height);
+
+        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP) {
+            imagesavealpha($this->image, true);
+        }
+
+        $this->image = $tmp;
+        $this->width = $width;
+        $this->height = $height;
+
+        unset($tmp);
+
+        return $this;
     }
 
     public function crop(int $width, int $height, array|null $position = null): static
@@ -85,14 +127,14 @@ class PhpImage
             'height' => $height,
         ];
 
-        imagealphablending($this->image, false);
-        imagesavealpha($this->image, true);
+        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP) {
+            imagealphablending($this->image, false);
+            imagesavealpha($this->image, true);
+        }
 
         $cropped = imagecrop($this->image, $rect);
         if ($cropped !== false) {
             $this->image = $cropped;
-            imagealphablending($this->image, false);
-            imagesavealpha($this->image, true);
         }
 
         return $this;
