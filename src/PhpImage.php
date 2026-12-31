@@ -60,19 +60,27 @@ class PhpImage
                 case 5:
                     imageflip($this->image, IMG_FLIP_VERTICAL);
                     $this->image = imagerotate($this->image, -90, 0);
+                    [$this->width, $this->height] = [$this->height, $this->width];
+                    $this->ratio = 1 / $this->ratio;
                     break;
                 
                 case 6:
                     $this->image = imagerotate($this->image, -90, 0);
+                    [$this->width, $this->height] = [$this->height, $this->width];
+                    $this->ratio = 1 / $this->ratio;
                     break;
                 
                 case 7:
                     imageflip($this->image, IMG_FLIP_HORIZONTAL);
                     $this->image = imagerotate($this->image, -90, 0);
+                    [$this->width, $this->height] = [$this->height, $this->width];
+                    $this->ratio = 1 / $this->ratio;
                     break;
                 
                 case 8:
                     $this->image = imagerotate($this->image, 90, 0);
+                    [$this->width, $this->height] = [$this->height, $this->width];
+                    $this->ratio = 1 / $this->ratio;
                     break;
                 
                 default:
@@ -198,10 +206,10 @@ class PhpImage
     {
         if ($factor <= 0) throw new UnexpectedValueException("The scale factor must be greater than 0");
 
-        $this->width = (int)round($this->width * $factor);
-        $this->height = (int)round($this->height * $factor);
+        $width = (int)round($this->width * $factor);
+        $height = (int)round($this->height * $factor);
         
-        return $this->resize($this->width, $this->height);
+        return $this->resize($width, $height);
     }
 
     public function resizeMaxDimension(int $size): static
