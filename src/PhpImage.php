@@ -20,11 +20,9 @@ class PhpImage
 
     public function __construct(private string $source)
     {
-        $this->source = $source;
-
         if (!is_file($this->source)) throw new UnexpectedValueException("'$this->source' is not file");
 
-        $allowedTypes = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP];
+        $allowedTypes = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP, IMAGETYPE_AVIF];
         $this->type = @exif_imagetype($this->source);
 
         if ($this->type === false || !in_array($this->type, $allowedTypes, true)) throw new UnexpectedValueException("File is not image");
@@ -59,28 +57,32 @@ class PhpImage
                 
                 case 5:
                     imageflip($this->image, IMG_FLIP_VERTICAL);
-                    $this->image = imagerotate($this->image, -90, 0);
-                    [$this->width, $this->height] = [$this->height, $this->width];
-                    $this->ratio = 1 / $this->ratio;
+                    if ($this->image = imagerotate($this->image, -90, 0)) {
+                        [$this->width, $this->height] = [$this->height, $this->width];
+                        $this->ratio = 1 / $this->ratio;
+                    }
                     break;
                 
                 case 6:
-                    $this->image = imagerotate($this->image, -90, 0);
-                    [$this->width, $this->height] = [$this->height, $this->width];
-                    $this->ratio = 1 / $this->ratio;
+                    if ($this->image = imagerotate($this->image, -90, 0)) {
+                        [$this->width, $this->height] = [$this->height, $this->width];
+                        $this->ratio = 1 / $this->ratio;
+                    }
                     break;
                 
                 case 7:
                     imageflip($this->image, IMG_FLIP_HORIZONTAL);
-                    $this->image = imagerotate($this->image, -90, 0);
-                    [$this->width, $this->height] = [$this->height, $this->width];
-                    $this->ratio = 1 / $this->ratio;
+                    if ($this->image = imagerotate($this->image, -90, 0)) {
+                        [$this->width, $this->height] = [$this->height, $this->width];
+                        $this->ratio = 1 / $this->ratio;
+                    }
                     break;
                 
                 case 8:
-                    $this->image = imagerotate($this->image, 90, 0);
-                    [$this->width, $this->height] = [$this->height, $this->width];
-                    $this->ratio = 1 / $this->ratio;
+                    if ($this->image = imagerotate($this->image, 90, 0)) {
+                        [$this->width, $this->height] = [$this->height, $this->width];
+                        $this->ratio = 1 / $this->ratio;
+                    }
                     break;
                 
                 default:
@@ -96,10 +98,13 @@ class PhpImage
         return $createFunction($this->source);
     }
 
-    private function saveImage(GdImage|string|null $destination = null, int $quality = -1): bool
+    private function saveImage(GdImage|string|null $destination = null, int $quality = -1, int $extra = -1): bool
     {
         $saveFunction = 'image' . $this->extension;
-        return $saveFunction($this->image, $destination, $quality);
+        $params = [$this->image, $destination];
+        if ($this->type !== IMAGETYPE_GIF) $params[] = $quality;
+        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_AVIF) $params[] = $extra;
+        return $saveFunction(...$params);
     }
 
     public function saveFile(string $destination, int $quality = -1): string|null
@@ -129,7 +134,7 @@ class PhpImage
 
         $tmp = imagecreatetruecolor($width, $height);
 
-        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP) {
+        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP || $this->type === IMAGETYPE_AVIF) {
             imagealphablending($tmp, false);
             imagesavealpha($tmp, true);
             $transparent = imagecolorallocatealpha($tmp, 0, 0, 0, 127);
@@ -138,7 +143,7 @@ class PhpImage
 
         imagecopyresampled($tmp, $this->image, 0, 0, 0, 0, $width, $height, $this->width, $this->height);
 
-        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP) {
+        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP || $this->type === IMAGETYPE_AVIF) {
             imagesavealpha($this->image, true);
         }
 
@@ -187,7 +192,7 @@ class PhpImage
             'height' => $height,
         ];
 
-        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP) {
+        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP || $this->type === IMAGETYPE_AVIF) {
             imagealphablending($this->image, false);
             imagesavealpha($this->image, true);
         }
@@ -195,9 +200,8 @@ class PhpImage
         $cropped = imagecrop($this->image, $rect);
         if ($cropped !== false) {
             $this->image = $cropped;
+            $this->ratio = $destinationRatio;
         }
-
-        $this->ratio = $destinationRatio;
 
         return $this;
     }
