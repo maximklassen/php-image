@@ -16,6 +16,7 @@ class PhpImage
     public string $extension;
     private GdImage $image;
     private int $type;
+    private float $ratio;
 
     public function __construct(private string $source)
     {
@@ -36,6 +37,7 @@ class PhpImage
         $this->size = filesize($this->source);
         $this->extension = image_type_to_extension($this->type, false);
         $this->image = $this->createImage();
+        $this->ratio = $this->width / $this->height;
     }
 
     public function orient(): static
@@ -107,16 +109,14 @@ class PhpImage
         if ($height !== null && $height <= 0) throw new UnexpectedValueException("The image height must be greater than 0");
         if ($width !== null && $width <= 0) throw new UnexpectedValueException("The image width must be greater than 0");
 
-        $sourceCoef = $this->width / $this->height;
-
         if ($width === null && $height === null) {
             return $this;
         }
 
         if ($width === null) {
-            $width = (int)round($height * $sourceCoef);
+            $width = (int)round($height * $this->ratio);
         } elseif ($height === null) {
-            $height = (int)round($width / $sourceCoef);
+            $height = (int)round($width / $this->ratio);
         }
 
         $tmp = imagecreatetruecolor($width, $height);
@@ -137,6 +137,7 @@ class PhpImage
         $this->image = $tmp;
         $this->width = $width;
         $this->height = $height;
+        $this->ratio = $width / $height;
 
         unset($tmp);
 
@@ -154,12 +155,11 @@ class PhpImage
         if (empty($position[1]) || !in_array($position[1], ['center', 'top', 'bottom'])) {
             $position[1] = 'center';
         }
+        
+        $destinationRatio = $width / $height;
 
         if ($cover) {
-            $sourceCoef = round($this->width / $this->height, 3);
-            $destinationCoef = round($width / $height, 3);
-
-            if ($destinationCoef >= $sourceCoef) {
+            if ($destinationRatio >= $this->ratio) {
                 $this->resize(width: $width);
             } else {
                 $this->resize(height: $height);
@@ -189,6 +189,36 @@ class PhpImage
             $this->image = $cropped;
         }
 
+        $this->ratio = $destinationRatio;
+
         return $this;
+    }
+
+    public function scale(float $factor): static
+    {
+        if ($factor <= 0) throw new UnexpectedValueException("The scale factor must be greater than 0");
+
+        $this->width = (int)round($this->width * $factor);
+        $this->height = (int)round($this->height * $factor);
+        
+        return $this->resize($this->width, $this->height);
+    }
+
+    public function resizeMaxDimension(int $size): static
+    {
+        if ($size <= 0) throw new UnexpectedValueException("The image size must be greater than 0");
+
+        $dimension = $this->ratio >= 1 ? 'width' : 'height';
+
+        return $this->resize(...[$dimension => $size]);
+    }
+
+    public function resizeMinDimension(int $size): static
+    {
+        if ($size <= 0) throw new UnexpectedValueException("The image size must be greater than 0");
+
+        $dimension = $this->ratio <= 1 ? 'width' : 'height';
+
+        return $this->resize(...[$dimension => $size]);
     }
 }
