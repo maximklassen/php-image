@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maximklassen;
 
 use GdImage;
+use InvalidArgumentException;
 use UnexpectedValueException;
 
 class PhpImage
@@ -37,6 +38,21 @@ class PhpImage
         $this->image = $this->createImage();
         $this->ratio = $this->width / $this->height;
     }
+
+    private function getTypeFromExtension (string $extension): ?int
+    {
+        $extension = strtolower(ltrim(trim($extension), '.'));
+
+        return match ($extension) {
+            'gif'          => IMAGETYPE_GIF,
+            'jpg', 'jpeg'  => IMAGETYPE_JPEG,
+            'png'          => IMAGETYPE_PNG,
+            'webp'         => IMAGETYPE_WEBP,
+            'avif'         => IMAGETYPE_AVIF,
+            default        => null,
+        };
+    }
+
 
     public function orient(): static
     {
@@ -109,6 +125,10 @@ class PhpImage
 
     public function saveFile(string $destination, int $quality = -1): string|null
     {
+        $extension = strtolower(pathinfo($destination, PATHINFO_EXTENSION));
+        if (empty($extension) || !in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'])) throw new InvalidArgumentException("The '$extension' file extension is not supported for the output file.");
+            $this->extension = $extension;
+            $this->type = $this->getTypeFromExtension($extension);
         return $this->saveImage($destination, $quality) ? $destination : null;
     }
 
