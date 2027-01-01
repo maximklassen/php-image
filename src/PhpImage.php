@@ -46,15 +46,15 @@ class PhpImage
                 case 2:
                     imageflip($this->image, IMG_FLIP_HORIZONTAL);
                     break;
-                
+
                 case 3:
                     $this->image = imagerotate($this->image, 180, 0);
                     break;
-                
+
                 case 4:
                     imageflip($this->image, IMG_FLIP_VERTICAL);
                     break;
-                
+
                 case 5:
                     imageflip($this->image, IMG_FLIP_VERTICAL);
                     if ($this->image = imagerotate($this->image, -90, 0)) {
@@ -62,14 +62,14 @@ class PhpImage
                         $this->ratio = 1 / $this->ratio;
                     }
                     break;
-                
+
                 case 6:
                     if ($this->image = imagerotate($this->image, -90, 0)) {
                         [$this->width, $this->height] = [$this->height, $this->width];
                         $this->ratio = 1 / $this->ratio;
                     }
                     break;
-                
+
                 case 7:
                     imageflip($this->image, IMG_FLIP_HORIZONTAL);
                     if ($this->image = imagerotate($this->image, -90, 0)) {
@@ -77,14 +77,14 @@ class PhpImage
                         $this->ratio = 1 / $this->ratio;
                     }
                     break;
-                
+
                 case 8:
                     if ($this->image = imagerotate($this->image, 90, 0)) {
                         [$this->width, $this->height] = [$this->height, $this->width];
                         $this->ratio = 1 / $this->ratio;
                     }
                     break;
-                
+
                 default:
                     break;
             }
@@ -143,10 +143,6 @@ class PhpImage
 
         imagecopyresampled($tmp, $this->image, 0, 0, 0, 0, $width, $height, $this->width, $this->height);
 
-        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP || $this->type === IMAGETYPE_AVIF) {
-            imagesavealpha($this->image, true);
-        }
-
         $this->image = $tmp;
         $this->width = $width;
         $this->height = $height;
@@ -157,18 +153,8 @@ class PhpImage
         return $this;
     }
 
-    public function crop(int $width, int $height, ?array $position = null, bool $cover = true): static
+    public function crop(int $width, int $height, ImageAlign $ImageAlign = ImageAlign::Center, bool $cover = true): static
     {
-        if (empty($position)) {
-            $position = ['center', 'center'];
-        }
-        if (empty($position[0]) || !in_array($position[0], ['center', 'left', 'right'])) {
-            $position[0] = 'center';
-        }
-        if (empty($position[1]) || !in_array($position[1], ['center', 'top', 'bottom'])) {
-            $position[1] = 'center';
-        }
-        
         $destinationRatio = $width / $height;
 
         if ($cover) {
@@ -179,11 +165,29 @@ class PhpImage
             }
         }
 
-        $left = $top = 0;
-        if ($position[0] == 'center') $left = floor(($this->width - $width) / 2);
-        if ($position[0] == 'right') $left = $this->width - $width;
-        if ($position[1] == 'center') $top = floor(($this->height - $height) / 2);
-        if ($position[1] == 'bottom') $top = $this->height - $height;
+        $left = match ($ImageAlign) {
+            ImageAlign::TopLeft,
+            ImageAlign::CenterLeft,
+            ImageAlign::BottomLeft => 0,
+
+            ImageAlign::TopRight,
+            ImageAlign::CenterRight,
+            ImageAlign::BottomRight => $this->width - $width,
+
+            default => (int) floor(($this->width - $width) / 2),
+        };
+
+        $top = match ($ImageAlign) {
+            ImageAlign::TopLeft,
+            ImageAlign::TopCenter,
+            ImageAlign::TopRight => 0,
+
+            ImageAlign::BottomLeft,
+            ImageAlign::BottomCenter,
+            ImageAlign::BottomRight => $this->height - $height,
+
+            default => (int) floor(($this->height - $height) / 2),
+        };
 
         $rect = [
             'x'      => $left,
@@ -203,6 +207,10 @@ class PhpImage
             $this->ratio = $destinationRatio;
         }
 
+        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP || $this->type === IMAGETYPE_AVIF) {
+            imagesavealpha($this->image, true);
+        }
+
         return $this;
     }
 
@@ -212,7 +220,7 @@ class PhpImage
 
         $width = (int)round($this->width * $factor);
         $height = (int)round($this->height * $factor);
-        
+
         return $this->resize($width, $height);
     }
 
