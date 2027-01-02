@@ -127,7 +127,7 @@ class PhpImage
     {
         $extension = strtolower(pathinfo($destination, PATHINFO_EXTENSION));
         if (empty($extension) || !in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'])) throw new InvalidArgumentException("The '$extension' file extension is not supported for the output file.");
-        $this->extension = $extension;
+        $this->extension = $extension === 'jpg' ? 'jpeg' : $extension;
         $this->type = $this->getTypeFromExtension($extension);
         return $this->saveImage($destination, $quality) ? $destination : null;
     }
@@ -173,7 +173,7 @@ class PhpImage
         return $this;
     }
 
-    public function crop(int $width, int $height, ImageAlign $imageAlign = ImageAlign::Center, bool $cover = true): static
+    public function crop(int $width, int $height, ImageAlign $align = ImageAlign::Center, bool $cover = true): static
     {
         $destinationRatio = $width / $height;
 
@@ -185,8 +185,8 @@ class PhpImage
             }
         }
 
-        $horizontal = $imageAlign->horizontal();
-        $vertical = $imageAlign->vertical();
+        $horizontal = $align->horizontal();
+        $vertical = $align->vertical();
 
         $left = match ($horizontal) {
             'left' => 0,
@@ -251,5 +251,50 @@ class PhpImage
         $dimension = $this->ratio <= 1 ? 'width' : 'height';
 
         return $this->resize(...[$dimension => $size]);
+    }
+
+    public function label(string $labelSource, ImageAlign $align = ImageAlign::Center, int $offsetX = 0, int $offsetY = 0, ?LabelSize $size = null): static
+    {
+        $label = new self($labelSource);
+
+        if ($size !== null) {
+            switch ($size->mode) {
+                case 'pixels':
+                    $dimension = $size->height ? 'height' : 'width';
+                    $label->resize(...[$dimension => $size->value]);
+                    break;
+
+                case 'scale':
+                    $label->scale($size->value);
+                    break;
+
+                case 'relative':
+                    $label->resize($this->width * $size->value);
+                    break;
+            }
+        }
+
+        $horizontal = $align->horizontal();
+        $vertical = $align->vertical();
+
+        $left = match ($horizontal) {
+            'left' => $offsetX,
+            'right' => $this->width - ($label->width + $offsetX),
+            default => (int) floor(($this->width - $label->width) / 2),
+        };
+
+        $top = match ($vertical) {
+            'top' => $offsetY,
+            'bottom' => $this->height - ($label->height + $offsetY),
+            default => (int) floor(($this->height - $label->height) / 2),
+        };
+
+        if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP || $this->type === IMAGETYPE_AVIF) {
+            imagesavealpha($this->image, true);
+        }
+
+        imagecopy($this->image, $label->image, $left, $top, 0, 0, $label->width, $label->height);
+
+        return $this;
     }
 }
