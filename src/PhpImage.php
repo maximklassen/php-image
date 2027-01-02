@@ -39,7 +39,7 @@ class PhpImage
         $this->ratio = $this->width / $this->height;
     }
 
-    private function getTypeFromExtension (string $extension): ?int
+    private function getTypeFromExtension(string $extension): ?int
     {
         $extension = strtolower(ltrim(trim($extension), '.'));
 
@@ -127,8 +127,8 @@ class PhpImage
     {
         $extension = strtolower(pathinfo($destination, PATHINFO_EXTENSION));
         if (empty($extension) || !in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'])) throw new InvalidArgumentException("The '$extension' file extension is not supported for the output file.");
-            $this->extension = $extension;
-            $this->type = $this->getTypeFromExtension($extension);
+        $this->extension = $extension;
+        $this->type = $this->getTypeFromExtension($extension);
         return $this->saveImage($destination, $quality) ? $destination : null;
     }
 
@@ -173,7 +173,7 @@ class PhpImage
         return $this;
     }
 
-    public function crop(int $width, int $height, ImageAlign $ImageAlign = ImageAlign::Center, bool $cover = true): static
+    public function crop(int $width, int $height, ImageAlign $imageAlign = ImageAlign::Center, bool $cover = true): static
     {
         $destinationRatio = $width / $height;
 
@@ -185,27 +185,18 @@ class PhpImage
             }
         }
 
-        $left = match ($ImageAlign) {
-            ImageAlign::TopLeft,
-            ImageAlign::CenterLeft,
-            ImageAlign::BottomLeft => 0,
+        $horizontal = $imageAlign->horizontal();
+        $vertical = $imageAlign->vertical();
 
-            ImageAlign::TopRight,
-            ImageAlign::CenterRight,
-            ImageAlign::BottomRight => $this->width - $width,
-
+        $left = match ($horizontal) {
+            'left' => 0,
+            'right' => $this->width - $width,
             default => (int) floor(($this->width - $width) / 2),
         };
 
-        $top = match ($ImageAlign) {
-            ImageAlign::TopLeft,
-            ImageAlign::TopCenter,
-            ImageAlign::TopRight => 0,
-
-            ImageAlign::BottomLeft,
-            ImageAlign::BottomCenter,
-            ImageAlign::BottomRight => $this->height - $height,
-
+        $top = match ($vertical) {
+            'top' => 0,
+            'bottom' => $this->height - $height,
             default => (int) floor(($this->height - $height) / 2),
         };
 
