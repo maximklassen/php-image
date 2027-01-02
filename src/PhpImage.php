@@ -253,26 +253,20 @@ class PhpImage
         return $this->resize(...[$dimension => $size]);
     }
 
-    public function label(string $labelSource, ImageAlign $align = ImageAlign::Center, int $offsetX = 0, int $offsetY = 0, ?LabelSize $size = null): static
+    public function label(string $labelSource, ImageAlign $align = ImageAlign::Center, int $offsetX = 0, int $offsetY = 0, ?LabelSize $size = null, float $opacity = 1): static
     {
+        if ($opacity > 1 || $opacity < 0) throw new UnexpectedValueException("Opacity value must be between 0 and 1");
+
         $label = new self($labelSource);
 
         if ($size !== null) {
-            switch ($size->mode) {
-                case 'pixels':
-                    $dimension = $size->height ? 'height' : 'width';
-                    $label->resize(...[$dimension => $size->value]);
-                    break;
-
-                case 'scale':
-                    $label->scale($size->value);
-                    break;
-
-                case 'relative':
-                    $label->resize($this->width * $size->value);
-                    break;
-            }
-        }
+        match ($size->mode) {
+            'pixels' => $label->resize(...[$size->height ? 'height' : 'width' => $size->value]),
+            'scale' => $label->scale($size->value),
+            'relative' => $label->resize((int)($this->width * $size->value)),
+            default => null,
+        };
+    }
 
         $horizontal = $align->horizontal();
         $vertical = $align->vertical();
@@ -291,6 +285,21 @@ class PhpImage
 
         if ($this->type === IMAGETYPE_PNG || $this->type === IMAGETYPE_WEBP || $this->type === IMAGETYPE_AVIF) {
             imagesavealpha($this->image, true);
+        }
+
+        if ($opacity < 1) {
+            if ($label->type === IMAGETYPE_PNG || $label->type === IMAGETYPE_WEBP || $label->type === IMAGETYPE_AVIF) {
+                $alpha = (int) round(127 * (1 - $opacity));
+                imagealphablending($label->image, false);
+                imagesavealpha($label->image, true);
+                var_dump($alpha);
+                imagefilter($label->image, IMG_FILTER_COLORIZE, 0, 0, 0, $alpha);
+            }
+            else {
+                $alpha = (int) round($opacity * 100);
+                imagecopymerge($this->image, $label->image, $left, $top, 0, 0, $label->width, $label->height, $alpha);
+                return $this;
+            }
         }
 
         imagecopy($this->image, $label->image, $left, $top, 0, 0, $label->width, $label->height);
